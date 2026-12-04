@@ -1,0 +1,8 @@
+{
+  "name": "PipVault.",
+  "description": "Precision trading journal and prop-firm execution command center.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
