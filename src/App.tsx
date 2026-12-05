@@ -75,29 +75,113 @@ export default function App() {
     []
   );
 
-  // Track visible section on scroll for header active link
+  // Track visible section, auto-pause offscreen section animations, run one-shot scroll reveals,
+  // and toggle binary 24px scrolled navbar class + active-scroll aurora pause with ZERO setState on scroll
   useEffect(() => {
     const ids = ['workspace', 'precision', 'philosophy'];
     const elements = ids
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => Boolean(el));
-    if (elements.length === 0) return;
 
-    const observer = new IntersectionObserver(
+    // 1. Active nav link observer (only updates state when crossing into a new section)
+    const navObserver = new IntersectionObserver(
       (entries) => {
         if (introActiveRef.current) return;
         const visible = entries
           .filter((entry) => entry.isIntersecting)
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0]?.target.id) {
-          setActiveSection(visible[0].target.id);
+        const nextId = visible[0]?.target.id;
+        if (nextId) {
+          setActiveSection((prev) => (prev === nextId ? prev : nextId));
         }
       },
       { rootMargin: '-25% 0px -45% 0px', threshold: [0.1, 0.35] }
     );
+    elements.forEach((el) => navObserver.observe(el));
 
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    // 2. Shared offscreen animation pause observer for all below-the-fold animated sections
+    const animatedSections = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-animated-section="true"]')
+    );
+    animatedSections.forEach((sec) => {
+      sec.dataset.inView = 'false';
+      sec.classList.add('pv-section-offscreen');
+    });
+    const offscreenObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const el = entry.target as HTMLElement;
+          const visible = entry.isIntersecting;
+          el.dataset.inView = visible ? 'true' : 'false';
+          el.classList.toggle('pv-section-offscreen', !visible);
+        });
+      },
+      { rootMargin: '120px 0px', threshold: 0 }
+    );
+    animatedSections.forEach((sec) => offscreenObserver.observe(sec));
+
+    // 3. Single one-shot scroll-reveal observer (threshold: 0.12, adds .revealed once & immediately unobserves)
+    const revealTargets = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-scroll-reveal]')
+    );
+    const reducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let revealObserver: IntersectionObserver | null = null;
+    if (reducedMotion) {
+      revealTargets.forEach((el) => el.classList.add('revealed'));
+    } else {
+      revealObserver = new IntersectionObserver(
+        (entries, obs) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('revealed');
+            obs.unobserve(entry.target);
+          });
+        },
+        { threshold: 0.12 }
+      );
+      revealTargets.forEach((el) => revealObserver?.observe(el));
+    }
+
+    // 4. Passive scroll listener: binary 24px navbar class toggle + active-scroll background pause (zero setState)
+    let lastScrolled = window.scrollY > 24;
+    navbarRef.current?.classList.toggle('pv-nav-scrolled', lastScrolled);
+    let scrollIdleTimer: number | undefined;
+    let isScrolling = false;
+
+    const onScroll = () => {
+      const scrolledNow = window.scrollY > 24;
+      if (scrolledNow !== lastScrolled) {
+        lastScrolled = scrolledNow;
+        navbarRef.current?.classList.toggle('pv-nav-scrolled', scrolledNow);
+      }
+      if (!isScrolling) {
+        isScrolling = true;
+        document.body.classList.add('pv-scrolling');
+      }
+      if (scrollIdleTimer !== undefined) {
+        window.clearTimeout(scrollIdleTimer);
+      }
+      scrollIdleTimer = window.setTimeout(() => {
+        isScrolling = false;
+        document.body.classList.remove('pv-scrolling');
+      }, 160);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    return () => {
+      navObserver.disconnect();
+      offscreenObserver.disconnect();
+      revealObserver?.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      if (scrollIdleTimer !== undefined) {
+        window.clearTimeout(scrollIdleTimer);
+      }
+      document.body.classList.remove('pv-scrolling');
+    };
   }, []);
 
   return (

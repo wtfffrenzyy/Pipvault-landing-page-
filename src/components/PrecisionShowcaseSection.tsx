@@ -18,8 +18,8 @@ interface ArchitecturalGlassCardProps {
 }
 
 /**
- * Sheer frosted-glass architectural card with a smooth cursor-following 1px emerald border highlight.
- * Zero nested backdrop-filter; GPU-friendly mask glow.
+ * Obsidian frosted architectural card with a zero-rerender cursor-following 1px emerald border highlight.
+ * Uses CSS custom properties mutated directly on the DOM ref (zero React setState on pointer move).
  */
 function ArchitecturalGlassCard({
   children,
@@ -27,50 +27,45 @@ function ArchitecturalGlassCard({
   id,
 }: ArchitecturalGlassCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const [pointer, setPointer] = useState({ x: 0, y: 0, active: false });
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = cardRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    setPointer({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-      active: true,
-    });
+    el.style.setProperty('--mx', `${(e.clientX - rect.left).toFixed(1)}px`);
+    el.style.setProperty('--my', `${(e.clientY - rect.top).toFixed(1)}px`);
+    if (el.dataset.hover !== 'true') {
+      el.dataset.hover = 'true';
+    }
+  };
+
+  const handleMouseLeave = () => {
+    const el = cardRef.current;
+    if (el) {
+      el.dataset.hover = 'false';
+    }
   };
 
   return (
     <div
       id={id}
       ref={cardRef}
+      data-hover="false"
+      data-scroll-reveal="up"
       onMouseMove={handleMouseMove}
-      onMouseLeave={() => setPointer((prev) => ({ ...prev, active: false }))}
-      className={`pv-glass relative rounded-2xl overflow-hidden ${className}`}
+      onMouseLeave={handleMouseLeave}
+      className={`pv-glass pv-card-interactive pv-scroll-reveal relative rounded-2xl overflow-hidden ${className}`}
     >
-      {/* Cursor-following 1px emerald border highlight */}
+      {/* Cursor-following 1px emerald border highlight (pure CSS vars, zero React setState) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-2xl transition-opacity duration-300"
-        style={{
-          opacity: pointer.active ? 1 : 0,
-          padding: '1px',
-          background: `radial-gradient(320px circle at ${pointer.x}px ${pointer.y}px, rgba(52, 211, 153, 0.52), rgba(16, 185, 129, 0.14) 42%, transparent 72%)`,
-          WebkitMask:
-            'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-          WebkitMaskComposite: 'xor',
-          maskComposite: 'exclude',
-        }}
+        className="pv-card-glow-border pointer-events-none absolute inset-0 rounded-2xl transition-opacity duration-300"
       />
 
       {/* Subtle ambient interior sheen */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 transition-opacity duration-300"
-        style={{
-          opacity: pointer.active ? 1 : 0,
-          background: `radial-gradient(420px circle at ${pointer.x}px ${pointer.y}px, rgba(16, 185, 129, 0.06), transparent 65%)`,
-        }}
+        className="pv-card-glow-sheen pointer-events-none absolute inset-0 transition-opacity duration-300"
       />
 
       <div className="relative z-10 h-full">{children}</div>
@@ -200,10 +195,17 @@ export function PrecisionShowcaseSection({
   const cfg = INSTRUMENT_CONFIGS[symbol];
 
   return (
-    <section id="precision" className="pv-below-fold relative py-28 scroll-mt-24">
+    <section
+      id="precision"
+      data-animated-section="true"
+      className="pv-below-fold relative py-28 scroll-mt-24"
+    >
       <div className="max-w-5xl mx-auto px-6">
         {/* Quiet Section Title */}
-        <div className="max-w-xl mx-auto text-center mb-14 sm:mb-16">
+        <div
+          data-scroll-reveal="up"
+          className="pv-scroll-reveal max-w-xl mx-auto text-center mb-14 sm:mb-16"
+        >
           <h2
             className="font-display font-semibold text-[#F8FAFC] tracking-[-0.03em] text-[clamp(1.85rem,3.4vw,2.75rem)] leading-[1.12]"
             style={{ textWrap: 'balance' }}
@@ -500,10 +502,9 @@ export function PrecisionShowcaseSection({
                 {/* Progress Track shifting Emerald -> Amber -> Crimson (GPU scaleX only) */}
                 <div className="mt-4 h-2 rounded-full bg-white/[0.06] overflow-hidden">
                   <div
-                    className={`h-full w-full rounded-full bg-gradient-to-r ${guardrailColor.bar} origin-left transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)]`}
+                    className={`h-full w-full rounded-full bg-gradient-to-r ${guardrailColor.bar} origin-left transition-transform duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)]`}
                     style={{
                       transform: `scaleX(${Math.max(0.04, guardrail.utilizationRatio)})`,
-                      willChange: 'transform',
                     }}
                   />
                 </div>

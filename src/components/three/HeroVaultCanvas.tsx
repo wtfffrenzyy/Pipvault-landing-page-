@@ -471,13 +471,17 @@ export function HeroVaultCanvas({
       }
     };
 
-    // Pause heavy WebGL loop automatically whenever hero scrolls offscreen
+    // Auto-pause WebGL loop whenever Hero section scrolls out of view (120px preload margin)
+    // and resume seamlessly from the exact same rotation/elapsed state with zero jump
+    canvasEl.dataset.loopPaused = 'false';
+    const observeTarget = document.getElementById('hero') ?? container;
     const visibilityObserver = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         if (!entry) return;
         const visibleNow = entry.isIntersecting;
         isInViewport = visibleNow;
+        canvasEl.dataset.loopPaused = visibleNow ? 'false' : 'true';
         if (visibleNow && !isLoopActive && !disposed) {
           lastTimestamp = performance.now();
           renderFrame();
@@ -485,9 +489,9 @@ export function HeroVaultCanvas({
           cancelScheduledFrame();
         }
       },
-      { threshold: 0.02 }
+      { rootMargin: '120px 0px', threshold: 0 }
     );
-    visibilityObserver.observe(container);
+    visibilityObserver.observe(observeTarget);
 
     // Schedule Frame 1 of the 3-frame rAF pre-warm sequence
     frameId = window.requestAnimationFrame(renderFrame);

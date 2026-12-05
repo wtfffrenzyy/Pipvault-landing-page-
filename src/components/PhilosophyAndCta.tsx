@@ -1,4 +1,4 @@
-import { useEffect, useState, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import { EDITORIAL_PAUSE_QUOTES, getNextQuoteIndex } from '../utils/tradingEngine';
@@ -10,18 +10,20 @@ interface PhilosophyAndCtaProps {
 
 /**
  * Section 7: Inspiring Editorial Quote Pause & Architectural Closing CTA
- * - Quiet Quote Moment (py-28): centered, borderless editorial typography cycling smoothly every 6s,
- *   framed only by a single thin 32px emerald horizontal rule.
- * - Closing CTA: clean sheer-glass wide panel with subtle emerald top rim light,
+ * - Quiet Quote Moment (py-28): centered, borderless editorial typography cycling smoothly every 6s
+ *   strictly when visible in viewport, framed only by a single thin 32px emerald horizontal rule.
+ * - Closing CTA: clean focal glass wide panel with subtle emerald top rim light,
  *   headline "Built for the quiet minority who follow their plan.", solid white "Launch PipVault ->" button.
  * - Minimal single-line footer: "PipVault. · Precision Trading Journal".
  */
 export function PhilosophyAndCta({ introActiveRef }: PhilosophyAndCtaProps) {
+  const sectionRef = useRef<HTMLElement | null>(null);
   const [quoteIdx, setQuoteIdx] = useState(0);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
       if (introActiveRef?.current) return;
+      if (sectionRef.current?.dataset.inView !== 'true') return;
       setQuoteIdx((prev) => getNextQuoteIndex(prev, EDITORIAL_PAUSE_QUOTES.length));
     }, 6000);
     return () => window.clearInterval(interval);
@@ -30,7 +32,12 @@ export function PhilosophyAndCta({ introActiveRef }: PhilosophyAndCtaProps) {
   const currentQuote = EDITORIAL_PAUSE_QUOTES[quoteIdx];
 
   return (
-    <section id="philosophy" className="pv-below-fold relative scroll-mt-24">
+    <section
+      id="philosophy"
+      ref={sectionRef}
+      data-animated-section="true"
+      className="pv-below-fold relative scroll-mt-24"
+    >
       {/* Quiet Editorial Quote Pause (py-28, borderless, framed only by 32px emerald hairline) */}
       <div className="py-28 px-6">
         <div
@@ -60,7 +67,7 @@ export function PhilosophyAndCta({ introActiveRef }: PhilosophyAndCtaProps) {
                   transition: { duration: 0.28, ease: [0.4, 0, 1, 1] },
                 }}
                 className="font-display font-medium tracking-[-0.025em] text-[clamp(1.55rem,3.2vw,2.45rem)] leading-[1.3] text-[#F8FAFC]"
-                style={{ textWrap: 'balance', willChange: 'transform, opacity' }}
+                style={{ textWrap: 'balance' }}
               >
                 &ldquo;{currentQuote}&rdquo;
               </motion.blockquote>
@@ -71,7 +78,10 @@ export function PhilosophyAndCta({ introActiveRef }: PhilosophyAndCtaProps) {
 
       {/* Architectural Closing CTA */}
       <div className="max-w-5xl mx-auto px-6 pb-20">
-        <div className="pv-glass-elevated relative rounded-2xl px-8 py-16 sm:px-14 sm:py-20 text-center overflow-hidden">
+        <div
+          data-scroll-reveal="up"
+          className="pv-glass-elevated pv-scroll-reveal relative rounded-2xl px-8 py-16 sm:px-14 sm:py-20 text-center overflow-hidden"
+        >
           {/* Subtle emerald top rim light */}
           <div
             aria-hidden="true"

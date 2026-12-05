@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Activity,
@@ -185,51 +185,9 @@ export function CommandCenterShowcase({
   privacyHidden,
   onTogglePrivacy,
 }: CommandCenterShowcaseProps) {
-  const sectionRef = useRef<HTMLElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<TopTab>('overview');
   const [activeRailInfo, setActiveRailInfo] = useState<RailPanelInfo | null>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-
-  // Zero-rerender scroll-choreographed 8deg -> 0deg perspective leveling via direct DOM transform
-  useEffect(() => {
-    const stageEl = stageRef.current;
-    if (!stageEl) return;
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) {
-      stageEl.style.transform = 'rotateX(0deg)';
-      return;
-    }
-
-    let rafId = 0;
-    let rafPending = false;
-    const computeLevel = () => {
-      rafPending = false;
-      const el = sectionRef.current;
-      const stage = stageRef.current;
-      if (!el || !stage) return;
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight || 900;
-      const progress = Math.min(1, Math.max(0, (vh * 0.92 - rect.top) / (vh * 0.62)));
-      const deg = ((1 - progress) * 8).toFixed(2);
-      stage.style.transform = `rotateX(${deg}deg)`;
-    };
-
-    const onScroll = () => {
-      if (!rafPending) {
-        rafPending = true;
-        rafId = window.requestAnimationFrame(computeLevel);
-      }
-    };
-
-    computeLevel();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.cancelAnimationFrame(rafId);
-    };
-  }, []);
 
   // Compute SVG equity curve coordinates
   const chartData = useMemo(() => {
@@ -305,12 +263,15 @@ export function CommandCenterShowcase({
   return (
     <section
       id="workspace"
-      ref={sectionRef}
+      data-animated-section="true"
       className="pv-below-fold relative py-28 scroll-mt-24"
     >
       <div className="max-w-5xl mx-auto px-6">
         {/* Quiet, Museum-Clean Section Header */}
-        <div className="max-w-xl mx-auto text-center mb-14 sm:mb-16">
+        <div
+          data-scroll-reveal="up"
+          className="pv-scroll-reveal max-w-xl mx-auto text-center mb-14 sm:mb-16"
+        >
           <h2
             className="font-display font-semibold text-[#F8FAFC] tracking-[-0.03em] text-[clamp(1.85rem,3.4vw,2.75rem)] leading-[1.12]"
             style={{ textWrap: 'balance' }}
@@ -323,21 +284,17 @@ export function CommandCenterShowcase({
           </p>
         </div>
 
-        {/* Scroll-Choreographed 3D Perspective Stage */}
+        {/* One-Shot GPU Scroll-Revealed 3D Perspective Stage (zero per-scroll getBoundingClientRect) */}
         <div
           className="relative"
           style={{ perspective: '1600px' }}
         >
           <div
-            ref={stageRef}
             data-testid="command-center-stage"
-            style={{
-              transform: 'rotateX(8deg)',
-              transformOrigin: 'center top',
-              willChange: 'transform',
-            }}
+            data-scroll-reveal="stage"
+            className="pv-stage-reveal"
           >
-            {/* Main Frosted Glass Command Center Shell */}
+            {/* Main Focal Frosted Glass Command Center Shell */}
             <div
               data-testid="command-center-shell"
               className="pv-glass-elevated rounded-2xl p-5 sm:p-7 lg:p-8 relative overflow-hidden"
@@ -593,13 +550,6 @@ export function CommandCenterShowcase({
                               <stop offset="65%" stopColor="#0D9488" stopOpacity="0.06" />
                               <stop offset="100%" stopColor="#070909" stopOpacity="0" />
                             </linearGradient>
-                            <filter id="pv-line-glow" x="-10%" y="-20%" width="120%" height="140%">
-                              <feGaussianBlur stdDeviation="3" result="blur" />
-                              <feMerge>
-                                <feMergeNode in="blur" />
-                                <feMergeNode in="SourceGraphic" />
-                              </feMerge>
-                            </filter>
                           </defs>
 
                           {[44, 100, 156].map((y) => (
@@ -616,13 +566,21 @@ export function CommandCenterShowcase({
 
                           <path d={chartData.areaD} fill="url(#pv-equity-fill)" />
 
+                          {/* Zero-filter vector halo under crisp emerald curve */}
+                          <path
+                            d={chartData.lineD}
+                            fill="none"
+                            stroke="rgba(16, 185, 129, 0.28)"
+                            strokeWidth="6.5"
+                            strokeLinecap="round"
+                          />
+
                           <path
                             d={chartData.lineD}
                             fill="none"
                             stroke="#34D399"
                             strokeWidth="2.25"
                             strokeLinecap="round"
-                            filter="url(#pv-line-glow)"
                           />
 
                           {/* Silky Hover Crosshair */}

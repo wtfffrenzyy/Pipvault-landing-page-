@@ -16,7 +16,6 @@
     background-color: #070909;
     color: #F8FAFC;
     font-family: var(--font-sans);
-    scroll-behavior: smooth;
     overflow-x: clip;
   }
 
@@ -35,40 +34,46 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Below-the-fold layout/paint virtualization for crisp 60fps-120fps scrolling */
+/* Below-the-fold layout/paint isolation & virtualization for locked 60fps-120fps scrolling */
 .pv-below-fold {
+  contain: layout style;
   content-visibility: auto;
-  contain-intrinsic-size: auto 760px;
+  contain-intrinsic-size: auto 680px;
 }
 
-/* Minimal Floating Glass Bar (capped at blur(14px) strictly on top-level shell) */
+/* Minimal Floating Glass Bar (true backdrop-filter capped at 12px strictly on Navbar & primary focal shells) */
 .pv-nav-glass {
-  background: rgba(12, 16, 17, 0.42);
-  backdrop-filter: blur(14px) saturate(125%);
-  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  background: rgba(12, 16, 17, 0.46);
+  backdrop-filter: blur(12px) saturate(125%);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
   border: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 18px 44px -18px rgba(0, 0, 0, 0.6);
+  transition: background-color 220ms ease, border-color 220ms ease;
 }
 
-/* Sheer Frosted-Glass Architectural Surface (never stacked inside nested backdrop-filter) */
+.pv-nav-scrolled .pv-nav-glass {
+  background: rgba(10, 14, 15, 0.72);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+/* Obsidian Frosted Architectural Card Surface (zero backdrop-filter overdraw on scrolling grid cards) */
 .pv-glass {
-  background: rgba(12, 16, 17, 0.38);
-  backdrop-filter: blur(14px) saturate(125%);
-  -webkit-backdrop-filter: blur(14px) saturate(125%);
-  border: 1px solid rgba(255, 255, 255, 0.055);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  background: linear-gradient(155deg, rgba(16, 24, 21, 0.88), rgba(8, 12, 11, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
+/* Primary Focal Frosted Container (Command Center Shell & Closing CTA, capped at blur(12px)) */
 .pv-glass-elevated {
-  background: rgba(12, 16, 17, 0.42);
-  backdrop-filter: blur(14px) saturate(125%);
-  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  background: rgba(12, 16, 17, 0.46);
+  backdrop-filter: blur(12px) saturate(125%);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
   border: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 32px 76px -24px rgba(0, 0, 0, 0.72);
+    0 24px 56px -24px rgba(0, 0, 0, 0.68);
 }
 
 /* Clean Inset Panel Inside Glass Cards (zero nested backdrop-filter) */
@@ -76,6 +81,35 @@
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.055);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+/* Zero-rerender cursor-following 1px emerald highlight for interactive precision cards */
+.pv-card-glow-border {
+  opacity: 0;
+  padding: 1px;
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(52, 211, 153, 0.52),
+    rgba(16, 185, 129, 0.14) 42%,
+    transparent 72%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.pv-card-glow-sheen {
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(16, 185, 129, 0.06),
+    transparent 65%
+  );
+}
+
+.pv-card-interactive[data-hover="true"] .pv-card-glow-border,
+.pv-card-interactive[data-hover="true"] .pv-card-glow-sheen {
+  opacity: 1;
 }
 
 /* Continuous Ambient Aurora Drift (GPU compositor-only transforms, zero live blur) */
@@ -114,17 +148,14 @@
 
 .animate-aurora-1 {
   animation: aurora-drift-1 26s ease-in-out infinite;
-  will-change: transform;
 }
 
 .animate-aurora-2 {
   animation: aurora-drift-2 30s ease-in-out infinite;
-  will-change: transform;
 }
 
 .animate-aurora-3 {
   animation: aurora-drift-3 24s ease-in-out infinite;
-  will-change: transform;
 }
 
 /* Ultra-Minimal Outer-Margin Candlestick Breathing (GPU transform only, zero live blur) */
@@ -149,13 +180,11 @@
 .animate-candle-a {
   animation: candle-breath-a 12s ease-in-out infinite;
   transform-origin: center center;
-  will-change: transform;
 }
 
 .animate-candle-b {
   animation: candle-breath-b 14s ease-in-out infinite;
   transform-origin: center center;
-  will-change: transform;
 }
 
 /* Freeze background animations, below-the-fold layout/paint, and heavy glass shaders strictly until 8.1s unmount */
@@ -163,7 +192,18 @@ body.pv-intro-active .animate-aurora-1,
 body.pv-intro-active .animate-aurora-2,
 body.pv-intro-active .animate-aurora-3,
 body.pv-intro-active .animate-candle-a,
-body.pv-intro-active .animate-candle-b {
+body.pv-intro-active .animate-candle-b,
+body.pv-scrolling .animate-aurora-1,
+body.pv-scrolling .animate-aurora-2,
+body.pv-scrolling .animate-aurora-3,
+body.pv-scrolling .animate-candle-a,
+body.pv-scrolling .animate-candle-b {
+  animation-play-state: paused !important;
+}
+
+/* Pause any continuous CSS animations inside offscreen below-the-fold sections */
+.pv-section-offscreen,
+.pv-section-offscreen * {
   animation-play-state: paused !important;
 }
 
@@ -172,10 +212,37 @@ body.pv-intro-active .pv-below-fold {
 }
 
 body.pv-intro-active:not(.pv-intro-settling) .pv-nav-glass,
-body.pv-intro-active .pv-glass,
 body.pv-intro-active .pv-glass-elevated {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+/* One-shot IntersectionObserver scroll reveals (strictly opacity + translate3d, zero persistent will-change) */
+.pv-scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity 580ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 580ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pv-scroll-reveal.revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.pv-stage-reveal {
+  opacity: 0.92;
+  transform-origin: center top;
+  transform: rotateX(7deg) translate3d(0, 16px, 0);
+  transition:
+    opacity 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 760ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pv-stage-reveal.revealed {
+  opacity: 1;
+  transform: rotateX(0deg) translate3d(0, 0, 0);
 }
 
 /* Permanent GPU transitions for Hero Navbar, Headline/Subcopy, and CTAs (zero 1-frame pop-in) */
@@ -626,5 +693,12 @@ input[type="range"].pv-range::-moz-range-track {
   .animate-candle-a,
   .animate-candle-b {
     animation: none !important;
+  }
+
+  .pv-scroll-reveal,
+  .pv-stage-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }
