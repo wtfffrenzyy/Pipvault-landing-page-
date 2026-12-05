@@ -158,9 +158,59 @@
   will-change: transform;
 }
 
+/* Freeze background animations, below-the-fold layout/paint, and heavy glass shaders strictly until 8.1s unmount */
+body.pv-intro-active .animate-aurora-1,
+body.pv-intro-active .animate-aurora-2,
+body.pv-intro-active .animate-aurora-3,
+body.pv-intro-active .animate-candle-a,
+body.pv-intro-active .animate-candle-b {
+  animation-play-state: paused !important;
+}
+
+body.pv-intro-active .pv-below-fold {
+  content-visibility: hidden !important;
+}
+
+body.pv-intro-active:not(.pv-intro-settling) .pv-nav-glass,
+body.pv-intro-active .pv-glass,
+body.pv-intro-active .pv-glass-elevated {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Permanent GPU transitions for Hero Navbar, Headline/Subcopy, and CTAs (zero 1-frame pop-in) */
+.pv-hero-reveal {
+  transition:
+    opacity 650ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pv-hero-reveal[data-reveal-state="hidden"] {
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.pv-hero-reveal-nav[data-reveal-state="hidden"] {
+  transform: translate3d(0, -10px, 0);
+}
+
+.pv-hero-reveal-copy[data-reveal-state="hidden"] {
+  transform: translate3d(0, 18px, 0);
+}
+
+.pv-hero-reveal-cta[data-reveal-state="hidden"] {
+  transform: translate3d(0, 14px, 0);
+}
+
+.pv-hero-reveal[data-reveal-state="shown"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
 /* ============================================================================
  * Scoped IntroOverlay (.pv-intro-*): XAUUSD 15m -> Real Hero 3D Prism FLIP Glide
- * Strictly scoped so global h1, button, or body styles never leak into site.
+ * Strictly scoped, pure GPU compositor (transform + opacity only, zero filters).
  * ============================================================================ */
 
 .pv-intro-root {
@@ -190,13 +240,13 @@
 }
 
 .pv-intro-chart-wrap {
-  will-change: transform, opacity;
+  will-change: opacity;
 }
 
 .pv-intro-chart {
   animation: pv-intro-chart-dim 1s cubic-bezier(0.22, 1, 0.36, 1) 4.1s forwards;
   animation-play-state: paused;
-  will-change: opacity, filter;
+  will-change: opacity;
 }
 
 .pv-intro-pair-label {
@@ -263,10 +313,39 @@
   will-change: transform, opacity;
 }
 
-.pv-intro-copy-exit {
-  transform: translate3d(0, 0, 0);
+.pv-intro-shards-exit {
+  will-change: opacity;
+}
+
+.pv-intro-shards-wrap {
   opacity: 1;
+  transition: opacity 320ms ease-out;
+  will-change: opacity;
+}
+
+/* Mobile-Chrome-safe 2D SVG transforms (no translate3d/scale3d on SVG <path>) */
+.pv-intro-shard {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--r, 0deg)) scale(0.35);
+  animation: pv-intro-shard-fly 0.75s cubic-bezier(0.22, 1, 0.36, 1) calc(4.2s + var(--n, 0) * 0.055s) both;
+  animation-play-state: paused;
   will-change: transform, opacity;
+}
+
+.pv-intro-forge-flash {
+  opacity: 0;
+  transform: scale(0.8);
+  animation: pv-intro-forge-snap 700ms cubic-bezier(0.22, 1, 0.36, 1) 5.15s forwards;
+  animation-play-state: paused;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.pv-intro-copy-exit {
+  opacity: 1;
+  will-change: opacity;
 }
 
 .pv-intro-wordmark {
@@ -276,25 +355,25 @@
 
 .pv-intro-char {
   opacity: 0;
-  transform: translate3d(0, 40%, 0);
-  filter: blur(6px);
-  animation: pv-intro-char-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform: translate3d(0, 28%, 0);
+  animation: pv-intro-char-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
   animation-play-state: paused;
-  will-change: transform, opacity, filter;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 .pv-intro-tagline {
   opacity: 0;
   transform: translate3d(0, 10px, 0);
-  animation: pv-intro-tagline-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) 5.9s forwards;
+  animation: pv-intro-tagline-in 0.9s ease 5.9s forwards;
   animation-play-state: paused;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 .pv-intro-progress-exit {
-  transform: translate3d(0, 0, 0);
   opacity: 1;
-  will-change: transform, opacity;
+  will-change: opacity;
 }
 
 .pv-intro-progress-fill {
@@ -304,63 +383,45 @@
   will-change: transform;
 }
 
-/* Synchronize all keyframes to start on the exact first live painted frame */
-[data-intro-running="true"] .pv-intro-glow,
-[data-intro-running="true"] .pv-intro-chart,
-[data-intro-running="true"] .pv-intro-pair-label,
-[data-intro-running="true"] .pv-intro-candle,
-[data-intro-running="true"] .pv-intro-level-line,
-[data-intro-running="true"] .pv-intro-level-label,
-[data-intro-running="true"] .pv-intro-buy-pill,
-[data-intro-running="true"] .pv-intro-burst,
-[data-intro-running="true"] .pv-intro-pnl-card,
-[data-intro-running="true"] .pv-intro-char,
-[data-intro-running="true"] .pv-intro-tagline,
-[data-intro-running="true"] .pv-intro-progress-fill {
+/* Synchronize all keyframes to start on the exact pre-warmed first painted frame */
+.pv-intro-root.play .pv-intro-glow,
+.pv-intro-root.play .pv-intro-chart,
+.pv-intro-root.play .pv-intro-pair-label,
+.pv-intro-root.play .pv-intro-candle,
+.pv-intro-root.play .pv-intro-level-line,
+.pv-intro-root.play .pv-intro-level-label,
+.pv-intro-root.play .pv-intro-buy-pill,
+.pv-intro-root.play .pv-intro-burst,
+.pv-intro-root.play .pv-intro-pnl-card,
+.pv-intro-root.play .pv-intro-shard,
+.pv-intro-root.play .pv-intro-forge-flash,
+.pv-intro-root.play .pv-intro-char,
+.pv-intro-root.play .pv-intro-tagline,
+.pv-intro-root.play .pv-intro-progress-fill {
   animation-play-state: running;
 }
 
-/* Phase 3 (6.8s -> 7.8s): Clear Intro Stage (0->400ms) + Dissolve #040806 Backdrop (0->700ms) */
+/* Phase 3 (6.8s -> 7.9s): Strictly opacity-only fades for intro stage and backdrop (650ms) */
 [data-intro-exit="glide"] .pv-intro-copy-exit,
 [data-intro-exit="glide"] .pv-intro-progress-exit,
-[data-intro-exit="glide"] .pv-intro-chart-wrap {
-  transition:
-    transform 400ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 400ms cubic-bezier(0.22, 1, 0.36, 1);
-  transform: translate3d(0, 12px, 0);
-  opacity: 0;
-}
-
+[data-intro-exit="glide"] .pv-intro-chart-wrap,
 [data-intro-exit="glide"] .pv-intro-glow-exit,
-[data-intro-exit="glide"] .pv-intro-pnl-anchor {
-  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1);
-  opacity: 0;
-}
-
+[data-intro-exit="glide"] .pv-intro-pnl-anchor,
+[data-intro-exit="glide"] .pv-intro-shards-exit,
 [data-intro-exit="glide"] .pv-intro-backdrop {
-  transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 650ms cubic-bezier(0.22, 1, 0.36, 1);
   opacity: 0;
 }
 
-/* Early Skip (< 4.3s): Fade out intro immediately while Hero 3D prism arrives directly */
+/* Early Skip (< 5.15s): Opacity-only fast fade out while Hero 3D prism glides smoothly home */
 [data-intro-exit="fast-skip"] .pv-intro-copy-exit,
 [data-intro-exit="fast-skip"] .pv-intro-progress-exit,
-[data-intro-exit="fast-skip"] .pv-intro-chart-wrap {
-  transition:
-    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
-  transform: translate3d(0, 12px, 0);
-  opacity: 0;
-}
-
+[data-intro-exit="fast-skip"] .pv-intro-chart-wrap,
 [data-intro-exit="fast-skip"] .pv-intro-glow-exit,
-[data-intro-exit="fast-skip"] .pv-intro-pnl-anchor {
-  transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
-  opacity: 0;
-}
-
+[data-intro-exit="fast-skip"] .pv-intro-pnl-anchor,
+[data-intro-exit="fast-skip"] .pv-intro-shards-exit,
 [data-intro-exit="fast-skip"] .pv-intro-backdrop {
-  transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
   opacity: 0;
 }
 
@@ -445,24 +506,49 @@
 @keyframes pv-intro-chart-dim {
   0% {
     opacity: 1;
-    filter: blur(0px);
   }
   100% {
-    opacity: 0.1;
-    filter: blur(3px);
+    opacity: 0.08;
+  }
+}
+
+@keyframes pv-intro-shard-fly {
+  0% {
+    opacity: 0;
+    transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--r, 0deg)) scale(0.35);
+  }
+  24% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0px, 0px) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes pv-intro-forge-snap {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  32% {
+    opacity: 0.7;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
   }
 }
 
 @keyframes pv-intro-char-in {
   0% {
     opacity: 0;
-    transform: translate3d(0, 40%, 0);
-    filter: blur(6px);
+    transform: translate3d(0, 28%, 0);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0px);
   }
 }
 

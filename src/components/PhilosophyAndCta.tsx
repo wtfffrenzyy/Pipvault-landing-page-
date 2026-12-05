@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MutableRefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import { EDITORIAL_PAUSE_QUOTES, getNextQuoteIndex } from '../utils/tradingEngine';
+import { PIPVAULT_APP_URL } from '../constants/links';
 
 interface PhilosophyAndCtaProps {
-  onLaunchPipVault: () => void;
+  introActiveRef?: MutableRefObject<boolean>;
 }
 
 /**
@@ -15,15 +16,16 @@ interface PhilosophyAndCtaProps {
  *   headline "Built for the quiet minority who follow their plan.", solid white "Launch PipVault ->" button.
  * - Minimal single-line footer: "PipVault. · Precision Trading Journal".
  */
-export function PhilosophyAndCta({ onLaunchPipVault }: PhilosophyAndCtaProps) {
+export function PhilosophyAndCta({ introActiveRef }: PhilosophyAndCtaProps) {
   const [quoteIdx, setQuoteIdx] = useState(0);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
+      if (introActiveRef?.current) return;
       setQuoteIdx((prev) => getNextQuoteIndex(prev, EDITORIAL_PAUSE_QUOTES.length));
     }, 6000);
     return () => window.clearInterval(interval);
-  }, []);
+  }, [introActiveRef]);
 
   const currentQuote = EDITORIAL_PAUSE_QUOTES[quoteIdx];
 
@@ -94,9 +96,9 @@ export function PhilosophyAndCta({ onLaunchPipVault }: PhilosophyAndCtaProps) {
               Built for the quiet minority who follow their plan.
             </h2>
 
-            <button
-              type="button"
-              onClick={onLaunchPipVault}
+            <a
+              href={PIPVAULT_APP_URL}
+              data-testid="closing-launch-cta"
               className="group mt-9 inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full text-[14.5px] font-semibold text-[#070909] bg-[#FFFFFF] hover:bg-emerald-50 shadow-[0_0_40px_-10px_rgba(16,185,129,0.55)] transition-[transform,opacity,background-color,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             >
               <span>Launch PipVault</span>
@@ -104,7 +106,7 @@ export function PhilosophyAndCta({ onLaunchPipVault }: PhilosophyAndCtaProps) {
                 className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
-            </button>
+            </a>
           </div>
         </div>
       </div>

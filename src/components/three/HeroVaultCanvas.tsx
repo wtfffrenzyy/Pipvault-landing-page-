@@ -8,11 +8,21 @@ import {
   scheduleAfterDraw,
 } from './webglUtils';
 
+export interface PrismWarmupState {
+  ready: boolean;
+  framesRendered: number;
+  listeners: Set<() => void>;
+}
+
 interface HeroVaultCanvasProps {
   /** Normalized cursor coordinates (-1..1) driven from the hero section */
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
   /** Optional pulse boost when hovering primary CTA */
   boostRef?: React.MutableRefObject<number>;
+  /** Mutable flag pausing parallax, drag, and ResizeObserver re-layout during intro flight */
+  introActiveRef?: React.MutableRefObject<boolean>;
+  /** Shared warmup signal resolved after shader compile + 3 real WebGL render frames */
+  prismWarmupRef?: React.MutableRefObject<PrismWarmupState>;
 }
 
 const _dummy = new THREE.Object3D();
@@ -54,13 +64,33 @@ function createInnerCoreGeometry(): THREE.BufferGeometry {
   return nonIndexed;
 }
 
-export function HeroVaultCanvas({ pointerRef, boostRef }: HeroVaultCanvasProps) {
+export function HeroVaultCanvas({
+  pointerRef,
+  boostRef,
+  introActiveRef,
+  prismWarmupRef,
+}: HeroVaultCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [webglFailed, setWebglFailed] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    const signalWarmupReady = (frames: number) => {
+      if (!prismWarmupRef) return;
+      prismWarmupRef.current.framesRendered = frames;
+      if (prismWarmupRef.current.ready) return;
+      prismWarmupRef.current.ready = true;
+      const listeners = Array.from(prismWarmupRef.current.listeners);
+      prismWarmupRef.current.listeners.clear();
+      listeners.forEach((cb) => cb());
+    };
+
+    if (prismWarmupRef) {
+      prismWarmupRef.current.ready = false;
+      prismWarmupRef.current.framesRendered = 0;
+    }
 
     const isSoftwareGl = detectSoftwareWebGL();
     let renderer: THREE.WebGLRenderer;
@@ -72,13 +102,15 @@ export function HeroVaultCanvas({ pointerRef, boostRef }: HeroVaultCanvasProps) 
       });
     } catch {
       setWebglFailed(true);
+      signalWarmupReady(0);
       return;
     }
 
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 280);
+    const maxDpr = window.innerWidth < 768 ? 1.75 : 2;
     renderer.setSize(width, height);
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5));
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, maxDpr));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.18;
@@ -295,8 +327,11 @@ export function HeroVaultCanvas({ pointerRef, boostRef }: HeroVaultCanvasProps) 
     shadowPlane.position.y = -2.28;
     scene.add(shadowPlane);
 
-    if (!isSoftwareGl) {
+    // Pre-compile all shaders and material programs upfront before Frame 0
+    try {
       renderer.compile(scene, camera);
+    } catch {
+      // Ignore compile quirks on restricted software GL contexts; warmup renders still compile programs
     }
 
     // Smooth Drag Orbit + Mouse Parallax Interaction
@@ -309,13 +344,14 @@ export function HeroVaultCanvas({ pointerRef, boostRef }: HeroVaultCanvasProps) 
     let currentOrbitX = 0;
 
     const onPointerDown = (e: PointerEvent) => {
+      if (introActiveRef?.current) return;
       isDragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
       canvasEl.setPointerCapture(e.pointerId);
     };
     const onPointerMove = (e: PointerEvent) => {
-      if (!isDragging) return;
+      if (!isDragging || introActiveRef?.current) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
@@ -341,6 +377,8 @@ export function HeroVaultCanvas({ pointerRef, boostRef }: HeroVaultCanvasProps) 
     canvasEl.addEventListener('webglcontextlost', onContextLost);
 
     const resizeObserver = new ResizeObserver(() => {
+      // Never trigger WebGL buffer re-allocation / re-layout while intro flight is running
+      if (introActiveRef?.current) return;
       const w = Math.max(container.clientWidth, 280);
       const h = Math.max(container.clientHeight, 260);
       camera.aspect = w / h;
@@ -364,6 +402,12 @@ export function HeroVaultCanvas({ pointerRef, boostRef }: HeroVaultCanvasProps) 
       isLoopActive = false;
     };
 
+    const WARMUP_TARGET_FRAMES = 3;
+    let warmupFramesCompleted = 0;
+    let warmupSignaled = false;
+    canvasEl.dataset.warmupReady = 'false';
+    canvasEl.dataset.warmupFrames = '0';
+
     const renderFrame = () => {
       if (disposed || !isInViewport) {
         isLoopActive = false;
@@ -378,9 +422,10 @@ export function HeroVaultCanvas({ pointerRef, boostRef }: HeroVaultCanvasProps) 
       const speedMult = reducedMotion ? 0.12 : 1 + boost * 1.1;
       elapsed += dt * speedMult;
 
-      // Silky damped mouse parallax + drag orbit
-      const px = pointerRef.current.x;
-      const py = pointerRef.current.y;
+      // Silky damped mouse parallax + drag orbit (disabled strictly during intro flight)
+      const introActive = Boolean(introActiveRef?.current);
+      const px = introActive ? 0 : pointerRef.current.x;
+      const py = introActive ? 0 : pointerRef.current.y;
       currentOrbitY = THREE.MathUtils.damp(currentOrbitY, targetOrbitY + px * 0.36, 4.5, dt);
       currentOrbitX = THREE.MathUtils.damp(currentOrbitX, targetOrbitX + py * 0.24, 4.5, dt);
 
@@ -401,17 +446,28 @@ export function HeroVaultCanvas({ pointerRef, boostRef }: HeroVaultCanvasProps) 
 
       renderer.render(scene, camera);
 
+      if (!warmupSignaled) {
+        warmupFramesCompleted += 1;
+        canvasEl.dataset.warmupFrames = String(warmupFramesCompleted);
+        if (warmupFramesCompleted >= WARMUP_TARGET_FRAMES) {
+          warmupSignaled = true;
+          canvasEl.dataset.warmupReady = 'true';
+          signalWarmupReady(warmupFramesCompleted);
+        }
+      }
+
       if (disposed || !isInViewport) {
         isLoopActive = false;
         return;
       }
 
-      if (isSoftwareGl) {
+      // Run the initial 3 warmup frames strictly across 3 real requestAnimationFrame ticks
+      if (!warmupSignaled || !isSoftwareGl) {
+        frameId = window.requestAnimationFrame(renderFrame);
+      } else {
         scheduleAfterDraw(renderer, renderFrame, (id) => {
           frameId = id;
         });
-      } else {
-        frameId = window.requestAnimationFrame(renderFrame);
       }
     };
 
@@ -433,7 +489,8 @@ export function HeroVaultCanvas({ pointerRef, boostRef }: HeroVaultCanvasProps) 
     );
     visibilityObserver.observe(container);
 
-    renderFrame();
+    // Schedule Frame 1 of the 3-frame rAF pre-warm sequence
+    frameId = window.requestAnimationFrame(renderFrame);
 
     return () => {
       disposed = true;
@@ -455,7 +512,7 @@ export function HeroVaultCanvas({ pointerRef, boostRef }: HeroVaultCanvasProps) 
         container.removeChild(canvasEl);
       }
     };
-  }, [pointerRef, boostRef]);
+  }, [pointerRef, boostRef, introActiveRef, prismWarmupRef]);
 
   if (webglFailed) {
     return (

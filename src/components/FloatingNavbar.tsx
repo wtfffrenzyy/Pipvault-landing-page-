@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import type { RefObject } from 'react';
 import { ArrowRight, Menu, X } from 'lucide-react';
+import { PIPVAULT_APP_URL } from '../constants/links';
 
 export interface NavItem {
   id: string;
@@ -15,8 +17,8 @@ const NAV_ITEMS: NavItem[] = [
 interface FloatingNavbarProps {
   activeSection: string;
   onSelectSection: (sectionId: string) => void;
-  onOpenJournal: () => void;
-  revealState?: 'hidden' | 'glide-in' | 'fast-in' | 'visible';
+  navbarRef?: RefObject<HTMLElement | null>;
+  introDone?: boolean;
 }
 
 /**
@@ -26,8 +28,8 @@ interface FloatingNavbarProps {
 export function FloatingNavbar({
   activeSection,
   onSelectSection,
-  onOpenJournal,
-  revealState = 'visible',
+  navbarRef,
+  introDone = true,
 }: FloatingNavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -36,29 +38,17 @@ export function FloatingNavbar({
     onSelectSection(id);
   };
 
-  const isHidden = revealState === 'hidden';
-  const navTransition =
-    revealState === 'glide-in'
-      ? 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1) 300ms, opacity 650ms cubic-bezier(0.22, 1, 0.36, 1) 300ms'
-      : revealState === 'fast-in'
-        ? 'transform 500ms cubic-bezier(0.22, 1, 0.36, 1) 120ms, opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) 120ms'
-        : undefined;
-
   return (
     <header
+      ref={navbarRef}
       data-testid="floating-navbar"
-      aria-hidden={isHidden ? true : undefined}
-      className="fixed top-5 inset-x-0 z-40 px-4 sm:px-6 pointer-events-none"
-      style={{
-        opacity: isHidden ? 0 : 1,
-        transform: isHidden ? 'translate3d(0, -10px, 0)' : 'translate3d(0, 0, 0)',
-        transition: navTransition,
-        willChange: revealState === 'visible' ? undefined : 'transform, opacity',
-      }}
+      data-reveal-state={introDone ? 'shown' : 'hidden'}
+      aria-hidden={introDone ? undefined : true}
+      className="pv-hero-reveal pv-hero-reveal-nav fixed top-5 inset-x-0 z-40 px-4 sm:px-6 pointer-events-none"
     >
       <div
         className={`max-w-3xl mx-auto ${
-          isHidden ? 'pointer-events-none' : 'pointer-events-auto'
+          introDone ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
       >
         <div className="pv-nav-glass rounded-full px-5 sm:px-6 h-14 flex items-center justify-between gap-8">
@@ -101,11 +91,11 @@ export function FloatingNavbar({
             })}
           </nav>
 
-          {/* Zone 3: Crisp Solid White Primary Pill Button */}
+          {/* Zone 3: Crisp Solid White Primary Pill Link */}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenJournal}
+            <a
+              href={PIPVAULT_APP_URL}
+              data-testid="nav-open-journal-cta"
               className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold text-[#070909] bg-[#FFFFFF] hover:bg-emerald-50 transition-[transform,opacity,background-color,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             >
               <span>Open Journal</span>
@@ -113,7 +103,7 @@ export function FloatingNavbar({
                 className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
-            </button>
+            </a>
 
             <button
               type="button"
@@ -144,6 +134,20 @@ export function FloatingNavbar({
                 {item.label}
               </button>
             ))}
+            <div className="pt-1.5 mt-1 border-t border-white/[0.06]">
+              <a
+                href={PIPVAULT_APP_URL}
+                data-testid="mobile-open-journal-cta"
+                onClick={() => setMobileOpen(false)}
+                className="group w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold text-[#070909] bg-[#FFFFFF] hover:bg-emerald-50 transition-colors cursor-pointer"
+              >
+                <span>Open Journal</span>
+                <ArrowRight
+                  className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </a>
+            </div>
           </div>
         )}
       </div>

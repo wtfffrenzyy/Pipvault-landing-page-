@@ -1,50 +1,43 @@
 import { useRef } from 'react';
-import type { CSSProperties, RefObject } from 'react';
+import type { MutableRefObject, RefObject } from 'react';
 import { ArrowDown, ArrowRight } from 'lucide-react';
-import { HeroVaultCanvas } from './three/HeroVaultCanvas';
-import type { IntroPhase } from './IntroOverlay';
-
-export interface PrismFlipCoords {
-  dx: number;
-  dy: number;
-  introScale: number;
-  measured: boolean;
-}
+import { HeroVaultCanvas, type PrismWarmupState } from './three/HeroVaultCanvas';
+import { PIPVAULT_APP_URL } from '../constants/links';
 
 interface HeroSectionProps {
-  introPhase: IntroPhase;
-  prismWrapperRef: RefObject<HTMLDivElement | null>;
-  prismCoords: PrismFlipCoords;
-  onEnterPipVault: () => void;
+  introDone: boolean;
+  introActiveRef: MutableRefObject<boolean>;
+  prismWarmupRef?: MutableRefObject<PrismWarmupState>;
+  heroPrismFlightRef: RefObject<HTMLDivElement | null>;
+  heroCopyRef: RefObject<HTMLDivElement | null>;
+  heroCtaRef: RefObject<HTMLDivElement | null>;
   onExploreWorkspace: () => void;
 }
 
-const EASE_LUX = 'cubic-bezier(0.22, 1, 0.36, 1)';
-
 /**
  * Sculptural 3D Hero Section with massive breathing room:
+ * - Dedicated outer FLIP flight wrapper (`heroPrismFlightRef`) isolated solely for
+ *   imperative GPU `transform` + `opacity` transitions (zero conflicting CSS animations
+ *   or React re-renders during flight)
  * - Single existing 3D Refractive Crystal Monolith centerpiece (never duplicated or reset)
- * - Elevates ONLY the Hero 3D prism wrapper (z-[9995]) onto the IntroOverlay during Phase 2,
- *   then glides smoothly back to translate3d(0, 0, 0) scale(1) in Phase 3
  * - Editorial display headline: "Trade with stillness." / "Track with precision."
  * - Restrained one-sentence subtitle
- * - Single primary solid white CTA paired with a quiet Explore Workspace link
+ * - Primary solid white CTA linking directly to PipVault app + quiet Explore Workspace scroll link
  */
 export function HeroSection({
-  introPhase,
-  prismWrapperRef,
-  prismCoords,
-  onEnterPipVault,
+  introDone,
+  introActiveRef,
+  prismWarmupRef,
+  heroPrismFlightRef,
+  heroCopyRef,
+  heroCtaRef,
   onExploreWorkspace,
 }: HeroSectionProps) {
   const pointerRef = useRef({ x: 0, y: 0 });
   const boostRef = useRef(0);
 
-  const isIntroRunning = introPhase !== 'complete';
-  const hideHeroCopy = introPhase === 'candles' || introPhase === 'prism';
-
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    if (isIntroRunning) return;
+    if (introActiveRef.current) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
@@ -57,129 +50,39 @@ export function HeroSection({
     pointerRef.current.y = 0;
   };
 
-  // Single-element FLIP GPU transform & opacity for the real Hero 3D prism
-  const prismStyle: CSSProperties = (() => {
-    if (introPhase === 'complete') {
-      return {};
-    }
-
-    const { dx, dy, introScale } = prismCoords;
-
-    if (introPhase === 'candles') {
-      return {
-        transform: `translate3d(${dx}px, ${dy}px, 0) scale(${(introScale * 0.82).toFixed(4)})`,
-        opacity: 0,
-        pointerEvents: 'none',
-        willChange: 'transform, opacity',
-      };
-    }
-
-    if (introPhase === 'prism') {
-      return {
-        transform: `translate3d(${dx}px, ${dy}px, 0) scale(${introScale.toFixed(4)})`,
-        opacity: 1,
-        transition: `transform 900ms ${EASE_LUX}, opacity 900ms ${EASE_LUX}`,
-        pointerEvents: 'none',
-        willChange: 'transform, opacity',
-      };
-    }
-
-    if (introPhase === 'glide') {
-      return {
-        transform: 'translate3d(0, 0, 0) scale(1)',
-        opacity: 1,
-        transition: `transform 900ms ${EASE_LUX}, opacity 900ms ${EASE_LUX}`,
-        pointerEvents: 'none',
-        willChange: 'transform, opacity',
-      };
-    }
-
-    // fast-skip (clicked before 4.3s): smoothly bring prism directly to Hero coordinates over 550ms
-    return {
-      transform: 'translate3d(0, 0, 0) scale(1)',
-      opacity: 1,
-      transition: `transform 550ms ${EASE_LUX}, opacity 550ms ${EASE_LUX}`,
-      pointerEvents: 'none',
-      willChange: 'transform, opacity',
-    };
-  })();
-
-  // Hero Headline + Subcopy arrival (Phase 3: 300ms -> 950ms)
-  const copyStyle: CSSProperties =
-    introPhase === 'complete'
-      ? {}
-      : hideHeroCopy
-        ? {
-            opacity: 0,
-            transform: 'translate3d(0, 16px, 0)',
-            pointerEvents: 'none',
-            willChange: 'transform, opacity',
-          }
-        : introPhase === 'glide'
-          ? {
-              opacity: 1,
-              transform: 'translate3d(0, 0, 0)',
-              transition: `transform 650ms ${EASE_LUX} 300ms, opacity 650ms ${EASE_LUX} 300ms`,
-              willChange: 'transform, opacity',
-            }
-          : {
-              opacity: 1,
-              transform: 'translate3d(0, 0, 0)',
-              transition: `transform 500ms ${EASE_LUX} 120ms, opacity 500ms ${EASE_LUX} 120ms`,
-              willChange: 'transform, opacity',
-            };
-
-  // Hero CTAs arrival (Phase 3: 300ms -> 950ms)
-  const ctaStyle: CSSProperties =
-    introPhase === 'complete'
-      ? {}
-      : hideHeroCopy
-        ? {
-            opacity: 0,
-            transform: 'translate3d(0, 12px, 0)',
-            pointerEvents: 'none',
-            willChange: 'transform, opacity',
-          }
-        : introPhase === 'glide'
-          ? {
-              opacity: 1,
-              transform: 'translate3d(0, 0, 0)',
-              transition: `transform 650ms ${EASE_LUX} 340ms, opacity 650ms ${EASE_LUX} 340ms`,
-              willChange: 'transform, opacity',
-            }
-          : {
-              opacity: 1,
-              transform: 'translate3d(0, 0, 0)',
-              transition: `transform 500ms ${EASE_LUX} 160ms, opacity 500ms ${EASE_LUX} 160ms`,
-              willChange: 'transform, opacity',
-            };
-
   return (
     <section
       id="hero"
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       className={`relative min-h-[88vh] flex flex-col items-center justify-center pt-28 pb-16 sm:pt-32 sm:pb-20 ${
-        isIntroRunning ? 'overflow-visible' : 'overflow-x-clip'
+        introDone ? 'overflow-x-clip' : 'overflow-visible'
       }`}
     >
       <div className="max-w-5xl mx-auto px-6 w-full flex flex-col items-center text-center">
-        {/* Single Sculptural 3D Refractive Crystal Monolith Centerpiece (elevated to z-[9995] only during intro) */}
+        {/* Dedicated Outer FLIP Flight Wrapper: ONLY transform & opacity controlled imperatively */}
         <div
-          ref={prismWrapperRef}
+          ref={heroPrismFlightRef}
           data-testid="hero-prism-wrapper"
-          data-prism-phase={introPhase}
-          className={`relative w-full max-w-[460px] h-[270px] sm:h-[320px] md:h-[350px] mx-auto ${
-            isIntroRunning ? 'z-[9995]' : ''
-          }`}
-          style={prismStyle}
+          data-prism-phase={introDone ? 'complete' : 'candles'}
+          className="relative w-full max-w-[460px] h-[270px] sm:h-[320px] md:h-[350px] mx-auto"
         >
-          <HeroVaultCanvas pointerRef={pointerRef} boostRef={boostRef} />
+          <HeroVaultCanvas
+            pointerRef={pointerRef}
+            boostRef={boostRef}
+            introActiveRef={introActiveRef}
+            prismWarmupRef={prismWarmupRef}
+          />
         </div>
 
-        {/* Editorial Hero Typography */}
+        {/* Editorial Hero Typography (always mounted with permanent 650ms GPU reveal transition) */}
         <div className="mt-4 sm:mt-6 max-w-3xl mx-auto">
-          <div data-testid="hero-copy-block" style={copyStyle}>
+          <div
+            ref={heroCopyRef}
+            data-testid="hero-copy-block"
+            data-reveal-state={introDone ? 'shown' : 'hidden'}
+            className="pv-hero-reveal pv-hero-reveal-copy"
+          >
             <h1
               className="font-display font-semibold tracking-tight text-5xl md:text-7xl leading-[1.06] text-[#F8FAFC]"
               style={{ textWrap: 'balance' }}
@@ -198,13 +101,14 @@ export function HeroSection({
 
           {/* Single Primary Solid White CTA + Quiet Text Link */}
           <div
+            ref={heroCtaRef}
             data-testid="hero-cta-block"
-            style={ctaStyle}
-            className="mt-9 flex flex-wrap items-center justify-center gap-6 sm:gap-8"
+            data-reveal-state={introDone ? 'shown' : 'hidden'}
+            className="pv-hero-reveal pv-hero-reveal-cta mt-9 flex flex-wrap items-center justify-center gap-6 sm:gap-8"
           >
-            <button
-              type="button"
-              onClick={onEnterPipVault}
+            <a
+              href={PIPVAULT_APP_URL}
+              data-testid="hero-enter-cta"
               onMouseEnter={() => {
                 boostRef.current = 1;
               }}
@@ -218,7 +122,7 @@ export function HeroSection({
                 className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
-            </button>
+            </a>
 
             <button
               type="button"
